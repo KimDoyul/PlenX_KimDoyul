@@ -1,12 +1,33 @@
 ﻿<Window x:Class="CommunicateSimul.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:CommunicateSimul.App"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        xmlns:vm="clr-namespace:CommunicateSimul.App.ViewModels"
+        Title="Communicate Simul" Height="450" Width="640">
 
+    <!-- MFC 의 .rc 대화상자 리소스에 해당. 컨트롤 값은 DDX 대신 Binding 으로 ViewModel 과 연결됨. -->
+    <Window.DataContext>
+        <vm:MainViewModel />
+    </Window.DataContext>
+
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- IP / 포트 / 연결·해제 -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBlock Text="IP" VerticalAlignment="Center" Margin="0,0,6,0" />
+            <TextBox Width="120" Text="{Binding Ip, UpdateSourceTrigger=PropertyChanged}"
+                     VerticalContentAlignment="Center" IsEnabled="{Binding IsInputEditable}" />
+            <TextBlock Text="Port" VerticalAlignment="Center" Margin="12,0,6,0" />
+            <TextBox Width="70" Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}"
+                     VerticalContentAlignment="Center" IsEnabled="{Binding IsInputEditable}" />
+            <Button Content="연결" Width="80" Margin="12,0,0,0" Command="{Binding ConnectCommand}" />
+            <Button Content="해제" Width="80" Margin="6,0,0,0" Command="{Binding DisconnectCommand}" />
+        </StackPanel>
+
+        <!-- 로그창 (MFC CListBox::AddString 과 같은 역할) -->
+        <ListBox Grid.Row="1" ItemsSource="{Binding Logs}" FontFamily="Consolas" />
     </Grid>
 </Window>

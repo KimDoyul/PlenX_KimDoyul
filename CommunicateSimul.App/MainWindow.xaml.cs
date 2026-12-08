@@ -1,24 +1,21 @@
-﻿using System.Text;
+﻿using System.ComponentModel;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using CommunicateSimul.App.ViewModels;
 
-namespace CommunicateSimul.App
+namespace CommunicateSimul.App;
+
+// 코드 비하인드는 창 닫힘 처리만 함. 버튼 처리 로직은 모두 MainViewModel 에 있음.
+public partial class MainWindow : Window
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
-    public partial class MainWindow : Window
+    public MainWindow()
     {
-        public MainWindow()
-        {
-            InitializeComponent();
-        }
+        InitializeComponent();
+    }
+
+    // MFC OnClose / OnDestroy 에서 소켓을 닫던 것과 같음.
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        (DataContext as MainViewModel)?.Shutdown();
+        base.OnClosing(e);
     }
 }
