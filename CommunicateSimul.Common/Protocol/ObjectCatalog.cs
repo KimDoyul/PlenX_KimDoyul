@@ -1,4 +1,4 @@
-namespace VirtualInput.App.Models;
+namespace CommunicateSimul.Common.Protocol;
 
 /// <summary>docs/PROTOCOL.md 의 객체 ID / 색상 ID 표.</summary>
 public static class ObjectCatalog

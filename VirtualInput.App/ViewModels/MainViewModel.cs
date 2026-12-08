@@ -2,7 +2,8 @@ using System.Collections.ObjectModel;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Input;
-using VirtualInput.App.Models;
+using CommunicateSimul.Common.Mvvm;
+using CommunicateSimul.Common.Protocol;
 using VirtualInput.App.Services;
 
 namespace VirtualInput.App.ViewModels;

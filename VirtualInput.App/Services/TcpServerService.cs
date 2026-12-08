@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
-using VirtualInput.App.Models;
+using CommunicateSimul.Common.Protocol;
 
 namespace VirtualInput.App.Services;
 

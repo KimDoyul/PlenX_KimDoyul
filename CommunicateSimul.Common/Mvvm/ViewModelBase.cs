@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace VirtualInput.App.ViewModels;
+namespace CommunicateSimul.Common.Mvvm;
 
 /// <summary>
 /// 값이 바뀌면 화면에 알려주는 기본 클래스.

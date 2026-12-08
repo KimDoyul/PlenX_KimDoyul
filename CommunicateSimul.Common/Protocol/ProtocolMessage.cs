@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace VirtualInput.App.Models;
+namespace CommunicateSimul.Common.Protocol;
 
 /// <summary>
 /// docs/PROTOCOL.md 의 메시지 한 줄(JSON)에 해당하는 클래스.

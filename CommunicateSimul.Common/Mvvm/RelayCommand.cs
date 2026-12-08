@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace VirtualInput.App.ViewModels;
+namespace CommunicateSimul.Common.Mvvm;
 
 /// <summary>
 /// 버튼 클릭을 ViewModel 메서드에 연결하는 명령.

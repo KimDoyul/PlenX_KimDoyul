@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    앱과 Virtual Input 이 같이 쓰는 공용 라이브러리 (MFC 로 치면 두 exe 가 같이 링크하는 DLL/공용 헤더).
+    RelayCommand 가 WPF CommandManager 를 쓰므로 UseWPF 필요.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+</Project>
