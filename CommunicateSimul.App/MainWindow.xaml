@@ -25,6 +25,27 @@
                      VerticalContentAlignment="Center" IsEnabled="{Binding IsInputEditable}" />
             <Button Content="연결" Width="80" Margin="12,0,0,0" Command="{Binding ConnectCommand}" />
             <Button Content="해제" Width="80" Margin="6,0,0,0" Command="{Binding DisconnectCommand}" />
+
+            <!-- 연결 상태 인디케이터: 회색=연결 안 됨, 노랑=연결 중, 초록=연결됨, 빨강=오류 -->
+            <Ellipse Width="14" Height="14" Margin="20,0,6,0" Stroke="DimGray" VerticalAlignment="Center">
+                <Ellipse.Style>
+                    <Style TargetType="Ellipse">
+                        <Setter Property="Fill" Value="LightGray" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding State}" Value="Connecting">
+                                <Setter Property="Fill" Value="Gold" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding State}" Value="Connected">
+                                <Setter Property="Fill" Value="LimeGreen" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding State}" Value="Error">
+                                <Setter Property="Fill" Value="Red" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Ellipse.Style>
+            </Ellipse>
+            <TextBlock Text="{Binding StateText}" VerticalAlignment="Center" />
         </StackPanel>
 
         <!-- 로그창 (MFC CListBox::AddString 과 같은 역할) -->

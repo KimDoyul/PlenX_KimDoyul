@@ -29,6 +29,11 @@ public sealed class TcpClientService
 
     public event Action<string>? Log;
     public event Action<bool>? ConnectionChanged;
+    /// <summary>
+    /// 사용자가 해제하지 않았는데 연결이 실패/끊긴 경우. 인자는 사람이 읽을 원인 문장.
+    /// MFC 의 OnConnect(nErrorCode) / OnClose(nErrorCode) 에서 nErrorCode 를 보고 원인을 판단하던 것과 같은 역할.
+    /// </summary>
+    public event Action<string>? ConnectionError;
 
     public bool IsConnected => _initialized;
 
@@ -56,7 +61,9 @@ public sealed class TcpClientService
         {
             if (_client == client)
             {
-                Log?.Invoke(ex is SocketException se ? $"연결 실패: {se.Message}" : "연결 실패: 시간 초과");
+                ConnectionError?.Invoke(ex is SocketException se
+                    ? DescribeConnectError(se)
+                    : $"서버 응답 없음 (접속 시간 초과 {HelloTimeout.TotalSeconds:0}초)");
                 Cleanup();
             }
             return false;
@@ -79,7 +86,7 @@ public sealed class TcpClientService
             while (true)
             {
                 string? line = await reader.ReadLineAsync(timeout.Token);
-                if (line == null) throw new IOException("서버가 연결을 끊음");
+                if (line == null) throw new EndOfStreamException();
 
                 if (TryParse(line, out var msg) &&
                     msg.Type == ProtocolMessage.HelloAck && msg.Seq == hello.Seq)
@@ -97,7 +104,12 @@ public sealed class TcpClientService
         {
             if (_client == client && !cts.IsCancellationRequested)
             {
-                Log?.Invoke(ex is OperationCanceledException ? "연결 실패: 인사 응답 없음" : $"연결 실패: {ex.Message}");
+                ConnectionError?.Invoke(ex switch
+                {
+                    OperationCanceledException => $"인사 응답(HELLO_ACK) 없음 ({HelloTimeout.TotalSeconds:0}초)",
+                    EndOfStreamException => "인사 중 서버가 연결을 끊음",
+                    _ => DescribeIoError(ex),
+                });
                 Cleanup();
             }
             return false;
@@ -129,7 +141,7 @@ public sealed class TcpClientService
                 string? line = await reader.ReadLineAsync(ct);
                 if (line == null)
                 {
-                    Log?.Invoke("서버가 연결을 끊음");
+                    ConnectionError?.Invoke("서버가 연결을 끊음 (서버 정지 또는 프로그램 종료)");
                     break;
                 }
 
@@ -147,7 +159,9 @@ public sealed class TcpClientService
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
             if (!ct.IsCancellationRequested)
-                Log?.Invoke($"연결이 끊김: {ex.Message}");
+            {
+                ConnectionError?.Invoke(DescribeIoError(ex));
+            }
         }
         finally
         {
@@ -177,6 +191,24 @@ public sealed class TcpClientService
         }
         return json;
     }
+
+    // 소켓 오류 코드를 사람이 읽을 문장으로. (MFC 에서 nErrorCode == WSAECONNREFUSED 등을 비교하던 것과 같음)
+    private static string DescribeConnectError(SocketException ex) => ex.SocketErrorCode switch
+    {
+        SocketError.ConnectionRefused => "연결 거부 (서버가 실행 중이 아니거나 포트가 다름)",
+        SocketError.TimedOut => "서버 응답 없음 (접속 시간 초과)",
+        SocketError.HostUnreachable or SocketError.NetworkUnreachable => "서버에 도달할 수 없음 (IP 확인)",
+        SocketError.HostNotFound or SocketError.NoData => "IP/호스트를 찾을 수 없음",
+        _ => $"연결 실패 ({ex.SocketErrorCode}): {ex.Message}",
+    };
+
+    private static string DescribeIoError(Exception ex) =>
+        (ex.InnerException as SocketException)?.SocketErrorCode switch
+        {
+            SocketError.ConnectionReset => "서버가 연결을 강제로 끊음 (프로그램 종료 등)",
+            SocketError.ConnectionAborted => "연결이 중단됨 (네트워크 문제)",
+            _ => $"연결이 끊김: {ex.Message}",
+        };
 
     private static bool TryParse(string line, out ProtocolMessage msg)
     {

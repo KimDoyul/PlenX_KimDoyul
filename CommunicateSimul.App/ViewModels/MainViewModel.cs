@@ -16,21 +16,26 @@ public sealed class MainViewModel : ViewModelBase
 
     private string _ip = "127.0.0.1";
     private string _port = "3000";
-    private bool _isConnecting;
-    private bool _isConnected;
+    private ConnectionState _state = ConnectionState.Disconnected;
 
     public MainViewModel()
     {
         // 서비스 이벤트는 백그라운드 스레드에서 올 수 있으므로 UI 스레드로 넘김 (MFC PostMessage 와 같은 목적)
         _client.Log += text => OnUi(() => AddLog(text));
+        // 상대가 끊거나 연결 실패 → 빨강 + 원인 로그 (사용자가 해제한 경우는 이 이벤트가 오지 않음 → 회색)
+        _client.ConnectionError += reason => OnUi(() =>
+        {
+            AddLog($"오류: {reason}");
+            State = ConnectionState.Error;
+        });
         _client.ConnectionChanged += connected => OnUi(() =>
         {
-            IsConnected = connected;
-            RelayCommand.Refresh();
+            if (connected) State = ConnectionState.Connected;
+            else if (State == ConnectionState.Connected) State = ConnectionState.Disconnected;   // 오류 상태는 유지
         });
 
-        ConnectCommand = new RelayCommand(_ => _ = ConnectAsync(), _ => !IsConnecting && !IsConnected);
-        DisconnectCommand = new RelayCommand(_ => Disconnect(), _ => IsConnecting || IsConnected);
+        ConnectCommand = new RelayCommand(_ => _ = ConnectAsync(), _ => !IsBusy);
+        DisconnectCommand = new RelayCommand(_ => Disconnect(), _ => IsBusy);
     }
 
     public string Ip
@@ -45,26 +50,36 @@ public sealed class MainViewModel : ViewModelBase
         set => SetProperty(ref _port, value);
     }
 
-    public bool IsConnecting
+    /// <summary>
+    /// 연결 상태. 화면의 인디케이터 색과 글자가 이 값 하나에 바인딩됨.
+    /// MFC 라면 상태가 바뀔 때마다 SetWindowText + Invalidate(OnCtlColor 에서 브러시 변경)를
+    /// 직접 불러야 하지만, 여기서는 값만 바꾸면 화면이 따라옴.
+    /// </summary>
+    public ConnectionState State
     {
-        get => _isConnecting;
+        get => _state;
         private set
         {
-            if (SetProperty(ref _isConnecting, value)) OnPropertyChanged(nameof(IsInputEditable));
+            if (!SetProperty(ref _state, value)) return;
+            OnPropertyChanged(nameof(StateText));
+            OnPropertyChanged(nameof(IsInputEditable));
+            RelayCommand.Refresh();
         }
     }
 
-    public bool IsConnected
+    public string StateText => State switch
     {
-        get => _isConnected;
-        private set
-        {
-            if (SetProperty(ref _isConnected, value)) OnPropertyChanged(nameof(IsInputEditable));
-        }
-    }
+        ConnectionState.Connecting => "연결 중",
+        ConnectionState.Connected => "연결됨",
+        ConnectionState.Error => "오류",
+        _ => "연결 안 됨",
+    };
+
+    /// <summary>연결 중이거나 연결된 상태.</summary>
+    private bool IsBusy => State is ConnectionState.Connecting or ConnectionState.Connected;
 
     /// <summary>연결 중/연결됨 상태에서는 IP·포트를 바꿀 수 없음.</summary>
-    public bool IsInputEditable => !IsConnecting && !IsConnected;
+    public bool IsInputEditable => !IsBusy;
 
     public ObservableCollection<string> Logs { get; } = new();
 
@@ -84,21 +99,20 @@ public sealed class MainViewModel : ViewModelBase
             return;
         }
 
-        IsConnecting = true;
-        RelayCommand.Refresh();
+        State = ConnectionState.Connecting;
         AddLog($"연결 시도: {Ip.Trim()}:{port}");
 
-        await _client.ConnectAsync(Ip.Trim(), port);
+        bool ok = await _client.ConnectAsync(Ip.Trim(), port);
 
-        IsConnecting = false;
-        RelayCommand.Refresh();
+        // 연결 중에 사용자가 해제를 눌렀으면 State 는 이미 Disconnected 이므로 건드리지 않음
+        if (!ok && State == ConnectionState.Connecting)
+            State = ConnectionState.Error;
     }
 
     private void Disconnect()
     {
+        State = ConnectionState.Disconnected;
         _client.Disconnect();
-        IsConnecting = false;
-        RelayCommand.Refresh();
     }
 
     private void AddLog(string text) =>
