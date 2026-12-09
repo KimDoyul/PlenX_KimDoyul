@@ -33,16 +33,16 @@ public sealed class ProtocolMessage
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 
     /// <summary>
-    /// 로그용으로 사람이 읽기 쉬운 문장. 예) DETECTION → "사람 (빨강) seq 3", DETECTION_ACK → "수신 응답 seq 3"
+    /// 로그용으로 사람이 읽기 쉬운 문장. 예) DETECTION → "사람, (빨강), seq 3", DETECTION_ACK → "수신 응답, seq 3"
     /// </summary>
     public string ToDisplayText() => Type switch
     {
-        Detection => $"{Name ?? ObjectCatalog.Objects.GetValueOrDefault(ObjectId ?? 0, $"객체 {ObjectId}")} " +
-                     $"({ObjectCatalog.Colors.GetValueOrDefault(ColorId ?? 0, $"색상 {ColorId}")}) seq {Seq}",
-        DetectionAck => $"수신 응답 seq {Seq}",
-        Hello => $"인사 seq {Seq}",
-        HelloAck => $"인사 응답 seq {Seq}",
-        _ => $"{Type} seq {Seq}",
+        Detection => $"{Name ?? ObjectCatalog.Objects.GetValueOrDefault(ObjectId ?? 0, $"객체 {ObjectId}")}, " +
+                     $"({ObjectCatalog.Colors.GetValueOrDefault(ColorId ?? 0, $"색상 {ColorId}")}), seq {Seq}",
+        DetectionAck => $"수신 응답, seq {Seq}",
+        Hello => $"인사, seq {Seq}",
+        HelloAck => $"인사 응답, seq {Seq}",
+        _ => $"{Type}, seq {Seq}",
     };
 
     /// <summary>잘못된 JSON이면 JsonException 을 던짐 (호출하는 쪽에서 예외 처리 후 로그).</summary>

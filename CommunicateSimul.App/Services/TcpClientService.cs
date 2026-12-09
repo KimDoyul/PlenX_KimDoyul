@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using CommunicateSimul.Common.Protocol;
+using CommunicateSimul.Common.Logging;
 
 namespace CommunicateSimul.App.Services;
 
@@ -92,9 +93,9 @@ public sealed class TcpClientService
                     msg.Type == ProtocolMessage.HelloAck && msg.Seq == hello.Seq)
                 {
                     _initialized = true;
-                    Log?.Invoke($"서버 연결: {host}:{port}");
-                    Log?.Invoke($"<--송신: {hello.ToDisplayText()}");
-                    Log?.Invoke($"-->수신: {msg.ToDisplayText()}");
+                    Log?.Invoke(LogFormatter.Format(LogKind.Sys, $"서버 연결: {host}:{port}"));
+                    Log?.Invoke(LogFormatter.Format(hello, LogDirection.Send));
+                    Log?.Invoke(LogFormatter.Format(msg, LogDirection.Receive));
                     ConnectionChanged?.Invoke(true);
                     break;
                 }
@@ -128,7 +129,7 @@ public sealed class TcpClientService
         if (_client == null) return;
         bool wasInitialized = _initialized;
         Cleanup();
-        if (!silent && wasInitialized) Log?.Invoke("연결 해제");
+        if (!silent && wasInitialized) Log?.Invoke(LogFormatter.Format(LogKind.Sys, "연결 해제"));
     }
 
     // OnReceive + OnClose 역할.
@@ -147,12 +148,12 @@ public sealed class TcpClientService
 
                 if (!TryParse(line, out var msg))
                 {
-                    Log?.Invoke($"잘못된 메시지 무시: {line}");
+                    Log?.Invoke(LogFormatter.Format(LogKind.Err, $"잘못된 메시지 무시: {line}"));
                     continue;
                 }
 
                 // 로그는 JSON 원문 대신 "사람 (빨강) seq 3" 형태로
-                Log?.Invoke($"--> 수신: {msg.ToDisplayText()}");
+                Log?.Invoke(LogFormatter.Format(msg, LogDirection.Receive));
 
                 if (msg.Type == ProtocolMessage.Detection)
                 {
@@ -185,11 +186,11 @@ public sealed class TcpClientService
         try
         {
             await writer.WriteLineAsync(json);
-            if (_initialized) Log?.Invoke($"<--송신: {msg.ToDisplayText()}");
+            if (_initialized) Log?.Invoke(LogFormatter.Format(msg, LogDirection.Send));
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
-            if (_initialized) Log?.Invoke($"송신 실패: {ex.Message}");
+            if (_initialized) Log?.Invoke(LogFormatter.Format(LogKind.Err, $"송신 실패: {ex.Message}"));
         }
         finally
         {

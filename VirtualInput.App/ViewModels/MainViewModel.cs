@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Input;
+using CommunicateSimul.Common.Logging;
 using CommunicateSimul.Common.Mvvm;
 using CommunicateSimul.Common.Protocol;
 using VirtualInput.App.Services;
@@ -26,7 +27,7 @@ public sealed class MainViewModel : ViewModelBase
         // 서비스 이벤트는 백그라운드 스레드에서 올 수 있음.
         // MFC에서 작업 스레드가 컨트롤을 직접 만지지 않고 PostMessage 로 UI 스레드에 넘기던 것처럼,
         // Dispatcher.Invoke 로 UI 스레드에서 처리함.
-        _server.Log += text => OnUi(() => AddLog(text));
+        _server.Log += line => OnUi(() => Logs.Add(line));   // 서비스가 이미 형식을 맞춘 한 줄
         _server.ConnectionChanged += connected => OnUi(() =>
         {
             IsConnected = connected;
@@ -82,7 +83,7 @@ public sealed class MainViewModel : ViewModelBase
     {
         if (!int.TryParse(Port, out int port) || port < 1 || port > 65535)
         {
-            AddLog($"잘못된 포트: {Port}");
+            AddLog(LogKind.Err, $"잘못된 포트: {Port}");
             return;
         }
 
@@ -93,7 +94,7 @@ public sealed class MainViewModel : ViewModelBase
         }
         catch (SocketException ex)
         {
-            AddLog($"서버 시작 실패: {ex.Message}");   // 예: 포트 사용 중
+            AddLog(LogKind.Err, $"서버 시작 실패: {ex.Message}");   // 예: 포트 사용 중
         }
         RelayCommand.Refresh();
     }
@@ -111,7 +112,7 @@ public sealed class MainViewModel : ViewModelBase
         if (!int.TryParse(parameter?.ToString(), out int objectId) ||
             !ObjectCatalog.Objects.TryGetValue(objectId, out string? name))
         {
-            AddLog($"알 수 없는 객체: {parameter}");
+            AddLog(LogKind.Err, $"알 수 없는 객체: {parameter}");
             return;
         }
 
@@ -119,8 +120,9 @@ public sealed class MainViewModel : ViewModelBase
         await _server.SendDetectionAsync(objectId, name, colorId);
     }
 
-    private void AddLog(string text) =>
-        Logs.Add($"[{DateTime.Now:HH:mm:ss}] {text}");
+    // 화면에서 직접 남기는 로그도 서비스와 같은 공용 함수로 만듦
+    private void AddLog(LogKind kind, string text) =>
+        Logs.Add(LogFormatter.Format(kind, text));
 
     private static void OnUi(Action action)
     {

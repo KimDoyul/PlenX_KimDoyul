@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
 using CommunicateSimul.App.Services;
+using CommunicateSimul.Common.Logging;
 using CommunicateSimul.Common.Mvvm;
 
 namespace CommunicateSimul.App.ViewModels;
@@ -21,11 +22,11 @@ public sealed class MainViewModel : ViewModelBase
     public MainViewModel()
     {
         // 서비스 이벤트는 백그라운드 스레드에서 올 수 있으므로 UI 스레드로 넘김 (MFC PostMessage 와 같은 목적)
-        _client.Log += text => OnUi(() => AddLog(text));
+        _client.Log += line => OnUi(() => Logs.Add(line));   // 서비스가 이미 형식을 맞춘 한 줄
         // 상대가 끊거나 연결 실패 → 빨강 + 원인 로그 (사용자가 해제한 경우는 이 이벤트가 오지 않음 → 회색)
         _client.ConnectionError += reason => OnUi(() =>
         {
-            AddLog($"오류: {reason}");
+            AddLog(LogKind.Err, reason);
             State = ConnectionState.Error;
         });
         _client.ConnectionChanged += connected => OnUi(() =>
@@ -90,17 +91,17 @@ public sealed class MainViewModel : ViewModelBase
     {
         if (string.IsNullOrWhiteSpace(Ip))
         {
-            AddLog("IP를 입력하세요");
+            AddLog(LogKind.Err, "IP를 입력하세요");
             return;
         }
         if (!int.TryParse(Port, out int port) || port < 1 || port > 65535)
         {
-            AddLog($"잘못된 포트: {Port}");
+            AddLog(LogKind.Err, $"잘못된 포트: {Port}");
             return;
         }
 
         State = ConnectionState.Connecting;
-        AddLog($"연결 시도: {Ip.Trim()}:{port}");
+        AddLog(LogKind.Sys, $"연결 시도: {Ip.Trim()}:{port}");
 
         bool ok = await _client.ConnectAsync(Ip.Trim(), port);
 
@@ -115,8 +116,9 @@ public sealed class MainViewModel : ViewModelBase
         _client.Disconnect();
     }
 
-    private void AddLog(string text) =>
-        Logs.Add($"[{DateTime.Now:HH:mm:ss}] {text}");
+    // 화면에서 직접 남기는 로그도 서비스와 같은 공용 함수로 만듦
+    private void AddLog(LogKind kind, string text) =>
+        Logs.Add(LogFormatter.Format(kind, text));
 
     private static void OnUi(Action action)
     {

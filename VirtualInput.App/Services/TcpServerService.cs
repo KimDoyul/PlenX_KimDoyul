@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using CommunicateSimul.Common.Protocol;
+using CommunicateSimul.Common.Logging;
 
 namespace VirtualInput.App.Services;
 
@@ -50,7 +51,7 @@ public sealed class TcpServerService
         _cts = new CancellationTokenSource();
         _listener = new TcpListener(IPAddress.Any, port);   // CAsyncSocket::Create(port) + Listen()
         _listener.Start();
-        Log?.Invoke($"서버 시작 (port {port})");
+        Log?.Invoke(LogFormatter.Format(LogKind.Sys, $"서버 시작 (port {port})"));
 
         _ = AcceptLoopAsync(_listener, _cts.Token);
     }
@@ -63,7 +64,7 @@ public sealed class TcpServerService
         _listener?.Stop();
         _listener = null;
         CloseClient();
-        Log?.Invoke("서버 정지");
+        Log?.Invoke(LogFormatter.Format(LogKind.Sys, "서버 정지"));
     }
 
     /// <summary>객체 버튼 클릭 시 DETECTION 전송. 초기화 전에는 아무 동작도 하지 않음.</summary>
@@ -94,7 +95,7 @@ public sealed class TcpServerService
                 if (_client != null)
                 {
                     // 클라이언트는 1개만. 두 번째 접속은 바로 끊음.
-                    Log?.Invoke($"이미 연결된 클라이언트가 있어 거절: {client.Client.RemoteEndPoint}");
+                    Log?.Invoke(LogFormatter.Format(LogKind.Sys, $"이미 연결된 클라이언트가 있어 거절: {client.Client.RemoteEndPoint}"));
                     client.Close();
                     continue;
                 }
@@ -106,7 +107,7 @@ public sealed class TcpServerService
         catch (ObjectDisposedException) { }
         catch (SocketException ex)
         {
-            Log?.Invoke($"접속 대기 오류: {ex.Message}");
+            Log?.Invoke(LogFormatter.Format(LogKind.Err, $"접속 대기 오류: {ex.Message}"));
         }
     }
 
@@ -127,7 +128,7 @@ public sealed class TcpServerService
                 string? line = await reader.ReadLineAsync(ct);
                 if (line == null)
                 {
-                    if (_initialized) Log?.Invoke("클라이언트가 연결을 끊음");
+                    if (_initialized) Log?.Invoke(LogFormatter.Format(LogKind.Sys, "클라이언트가 연결을 끊음"));
                     break;
                 }
 
@@ -138,7 +139,7 @@ public sealed class TcpServerService
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
             if (_initialized && !ct.IsCancellationRequested)
-                Log?.Invoke($"연결이 끊김: {ex.Message}");
+                Log?.Invoke(LogFormatter.Format(LogKind.Err, $"연결이 끊김: {ex.Message}"));
         }
         finally
         {
@@ -156,7 +157,7 @@ public sealed class TcpServerService
         catch (JsonException ex)
         {
             // 잘못된 메시지: 연결은 유지하고 로그만 남김 (초기화 전이면 조용히 무시)
-            if (_initialized) Log?.Invoke($"잘못된 메시지 무시: {line} ({ex.Message})");
+            if (_initialized) Log?.Invoke(LogFormatter.Format(LogKind.Err, $"잘못된 메시지 무시: {line} ({ex.Message})"));
             return;
         }
 
@@ -170,15 +171,15 @@ public sealed class TcpServerService
             if (_client != client) return;   // 보내는 사이 끊김
 
             _initialized = true;
-            Log?.Invoke($"클라이언트 연결: {client.Client.RemoteEndPoint}");
-            Log?.Invoke($"-->수신: {msg.ToDisplayText()}");
-            Log?.Invoke($"<--송신: {ack.ToDisplayText()}");
+            Log?.Invoke(LogFormatter.Format(LogKind.Sys, $"클라이언트 연결: {client.Client.RemoteEndPoint}"));
+            Log?.Invoke(LogFormatter.Format(msg, LogDirection.Receive));
+            Log?.Invoke(LogFormatter.Format(ack, LogDirection.Send));
             ConnectionChanged?.Invoke(true);
             return;
         }
 
         // 로그는 JSON 원문 대신 "수신 응답 seq 3" 형태로
-        Log?.Invoke($"-->수신: {msg.ToDisplayText()}");
+        Log?.Invoke(LogFormatter.Format(msg, LogDirection.Receive));
 
         switch (msg.Type)
         {
@@ -192,7 +193,7 @@ public sealed class TcpServerService
                 break;
 
             default:
-                Log?.Invoke($"알 수 없는 메시지 type: {msg.Type}");
+                Log?.Invoke(LogFormatter.Format(LogKind.Err, $"알 수 없는 메시지 type: {msg.Type}"));
                 break;
         }
     }
@@ -208,11 +209,11 @@ public sealed class TcpServerService
         try
         {
             await writer.WriteLineAsync(json);   // CAsyncSocket::Send 와 달리 "보낸 바이트 수 < 요청 수" 처리를 직접 할 필요 없음
-            if (_initialized) Log?.Invoke($"<--송신: {msg.ToDisplayText()}");   // 예) "사람 (빨강) seq 3"
+            if (_initialized) Log?.Invoke(LogFormatter.Format(msg, LogDirection.Send));   // 예) [DATA] --> 사람, (빨강), seq 3
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
-            if (_initialized) Log?.Invoke($"송신 실패: {ex.Message}");
+            if (_initialized) Log?.Invoke(LogFormatter.Format(LogKind.Err, $"송신 실패: {ex.Message}"));
         }
         finally
         {
