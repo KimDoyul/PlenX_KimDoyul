@@ -5,6 +5,7 @@ using CommunicateSimul.App.Services;
 using CommunicateSimul.Common.Logging;
 using CommunicateSimul.Common.Mvvm;
 using CommunicateSimul.Common.Net;
+using CommunicateSimul.Common.Protocol;
 
 namespace CommunicateSimul.App.ViewModels;
 
@@ -36,8 +37,15 @@ public sealed class MainViewModel : ViewModelBase
             else if (State == ConnectionState.Connected) State = ConnectionState.Disconnected;   // 오류 상태는 유지
         });
 
+        _client.DetectionReceived += msg => OnUi(() => AddDetection(msg));
+
+        // 통계표: 객체 표(101~104)대로 미리 한 행씩 만들어 둠 (MFC 에서 InsertItem 으로 행을 먼저 넣어두는 것과 같음)
+        foreach (var (id, name) in ObjectCatalog.Objects)
+            Stats.Add(new DetectionStatRow(id, name));
+
         ConnectCommand = new RelayCommand(_ => _ = ConnectAsync(), _ => !IsBusy);
         DisconnectCommand = new RelayCommand(_ => Disconnect(), _ => IsBusy);
+        ResetStatsCommand = new RelayCommand(_ => ResetStats());
     }
 
     public string Ip
@@ -85,8 +93,45 @@ public sealed class MainViewModel : ViewModelBase
 
     public ObservableCollection<string> Logs { get; } = new();
 
+    /// <summary>통계표 행 목록. ListView 에 바인딩됨 (MFC CListCtrl 의 아이템 목록).</summary>
+    public ObservableCollection<DetectionStatRow> Stats { get; } = new();
+
+    /// <summary>합계 = 모든 행의 DETECT_COUNT 합.</summary>
+    public int TotalCount => Stats.Sum(r => r.DetectCount);
+
     public ICommand ConnectCommand { get; }
     public ICommand DisconnectCommand { get; }
+    public ICommand ResetStatsCommand { get; }
+
+    /// <summary>객체 정보 수신 → 해당 ID 행의 색상 갱신, 카운트 +1.</summary>
+    private void AddDetection(ProtocolMessage msg)
+    {
+        if (msg.ObjectId is not int id) return;
+
+        var row = Stats.FirstOrDefault(r => r.Id == id);
+        if (row == null)
+        {
+            // 표에 없는 ID 가 오면 행을 추가 (방어 코드)
+            row = new DetectionStatRow(id, msg.Name ?? $"객체 {id}");
+            Stats.Add(row);
+        }
+
+        row.Color = ObjectCatalog.Colors.GetValueOrDefault(msg.ColorId ?? 0, $"색상 {msg.ColorId}");
+        row.DetectCount++;
+        OnPropertyChanged(nameof(TotalCount));
+    }
+
+    /// <summary>통계 초기화: 카운트 0, 색상 비움. 행 자체는 유지.</summary>
+    private void ResetStats()
+    {
+        foreach (var row in Stats)
+        {
+            row.DetectCount = 0;
+            row.Color = DetectionStatRow.NoColor;
+        }
+        OnPropertyChanged(nameof(TotalCount));
+        AddLog(LogKind.Sys, "통계 초기화");
+    }
 
     private async Task ConnectAsync()
     {

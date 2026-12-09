@@ -36,6 +36,9 @@ public sealed class TcpClientService
     /// </summary>
     public event Action<string>? ConnectionError;
 
+    /// <summary>객체 정보(DETECTION)를 받았을 때. 통계표 갱신용.</summary>
+    public event Action<ProtocolMessage>? DetectionReceived;
+
     public bool IsConnected => _initialized;
 
     /// <summary>접속 → HELLO 전송 → HELLO_ACK 대기. 성공하면 true.</summary>
@@ -159,6 +162,7 @@ public sealed class TcpClientService
                 {
                     // 객체 정보를 받으면 같은 seq 로 잘 받았다고 응답 (도달 확인용)
                     await SendAsync(ProtocolMessage.CreateAck(msg));
+                    DetectionReceived?.Invoke(msg);
                 }
             }
         }
