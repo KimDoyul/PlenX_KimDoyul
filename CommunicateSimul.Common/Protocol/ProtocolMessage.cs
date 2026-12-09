@@ -30,6 +30,38 @@ public sealed class ProtocolMessage
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // "사람"을 사... 대신 그대로 출력
     };
 
+    // ---- 메시지 생성 함수 ----
+    // 메시지는 이 함수들로만 만듦. MFC 로 치면 매번 memset 후 패킷 헤더를 채우던 코드를
+    // MakeHelloPacket / MakeAckPacket 같은 static 함수로 모아둔 것.
+
+    /// <summary>인사 (앱 → Virtual Input).</summary>
+    public static ProtocolMessage CreateHello(int seq) =>
+        new() { Type = Hello, Seq = seq };
+
+    /// <summary>객체 정보 (Virtual Input → 앱). 이름은 objectId 로 객체 표에서 채움.</summary>
+    public static ProtocolMessage CreateDetection(int seq, int objectId, int colorId) =>
+        new()
+        {
+            Type = Detection,
+            Seq = seq,
+            ObjectId = objectId,
+            Name = ObjectCatalog.Objects.TryGetValue(objectId, out var name)
+                ? name
+                : throw new ArgumentException($"알 수 없는 객체 ID: {objectId}"),
+            ColorId = colorId,
+        };
+
+    /// <summary>
+    /// 받은 메시지에 대한 응답. 응답 종류와 "같은 seq" 규칙을 여기서만 정함.
+    /// HELLO → HELLO_ACK, DETECTION → DETECTION_ACK
+    /// </summary>
+    public static ProtocolMessage CreateAck(ProtocolMessage received) => received.Type switch
+    {
+        Hello => new() { Type = HelloAck, Seq = received.Seq },
+        Detection => new() { Type = DetectionAck, Seq = received.Seq },
+        _ => throw new ArgumentException($"응답이 없는 메시지: {received.Type}"),
+    };
+
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 
     /// <summary>

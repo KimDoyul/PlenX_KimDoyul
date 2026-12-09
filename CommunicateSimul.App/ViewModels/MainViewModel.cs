@@ -4,6 +4,7 @@ using System.Windows.Input;
 using CommunicateSimul.App.Services;
 using CommunicateSimul.Common.Logging;
 using CommunicateSimul.Common.Mvvm;
+using CommunicateSimul.Common.Net;
 
 namespace CommunicateSimul.App.ViewModels;
 
@@ -16,7 +17,7 @@ public sealed class MainViewModel : ViewModelBase
     private readonly TcpClientService _client = new();
 
     private string _ip = "127.0.0.1";
-    private string _port = "3000";
+    private string _port = PortValidator.DefaultPort.ToString();
     private ConnectionState _state = ConnectionState.Disconnected;
 
     public MainViewModel()
@@ -94,7 +95,7 @@ public sealed class MainViewModel : ViewModelBase
             AddLog(LogKind.Err, "IP를 입력하세요");
             return;
         }
-        if (!int.TryParse(Port, out int port) || port < 1 || port > 65535)
+        if (!PortValidator.TryParse(Port, out int port))
         {
             AddLog(LogKind.Err, $"잘못된 포트: {Port}");
             return;

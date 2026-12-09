@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Input;
 using CommunicateSimul.Common.Logging;
 using CommunicateSimul.Common.Mvvm;
+using CommunicateSimul.Common.Net;
 using CommunicateSimul.Common.Protocol;
 using VirtualInput.App.Services;
 
@@ -18,7 +19,7 @@ public sealed class MainViewModel : ViewModelBase
 {
     private readonly TcpServerService _server = new();
 
-    private string _port = "3000";
+    private string _port = PortValidator.DefaultPort.ToString();
     private bool _isRunning;
     private bool _isConnected;
 
@@ -81,7 +82,7 @@ public sealed class MainViewModel : ViewModelBase
 
     private void Start()
     {
-        if (!int.TryParse(Port, out int port) || port < 1 || port > 65535)
+        if (!PortValidator.TryParse(Port, out int port))
         {
             AddLog(LogKind.Err, $"잘못된 포트: {Port}");
             return;
@@ -110,14 +111,14 @@ public sealed class MainViewModel : ViewModelBase
     private async Task SendObjectAsync(object? parameter)
     {
         if (!int.TryParse(parameter?.ToString(), out int objectId) ||
-            !ObjectCatalog.Objects.TryGetValue(objectId, out string? name))
+            !ObjectCatalog.Objects.ContainsKey(objectId))
         {
             AddLog(LogKind.Err, $"알 수 없는 객체: {parameter}");
             return;
         }
 
         int colorId = ObjectCatalog.RandomColorId();
-        await _server.SendDetectionAsync(objectId, name, colorId);
+        await _server.SendDetectionAsync(objectId, colorId);   // 이름은 CreateDetection 이 표에서 채움
     }
 
     // 화면에서 직접 남기는 로그도 서비스와 같은 공용 함수로 만듦

@@ -75,7 +75,7 @@ public sealed class TcpClientService
         var reader = new StreamReader(stream, Encoding.UTF8);
 
         // 1) 인사 전송
-        var hello = new ProtocolMessage { Type = ProtocolMessage.Hello, Seq = Interlocked.Increment(ref _seq) };
+        var hello = ProtocolMessage.CreateHello(Interlocked.Increment(ref _seq));
         await SendAsync(hello);
 
         // 2) 인사 응답 대기 (HELLO_ACK + 같은 seq). 그 외 메시지는 무시.
@@ -158,7 +158,7 @@ public sealed class TcpClientService
                 if (msg.Type == ProtocolMessage.Detection)
                 {
                     // 객체 정보를 받으면 같은 seq 로 잘 받았다고 응답 (도달 확인용)
-                    await SendAsync(new ProtocolMessage { Type = ProtocolMessage.DetectionAck, Seq = msg.Seq });
+                    await SendAsync(ProtocolMessage.CreateAck(msg));
                 }
             }
         }

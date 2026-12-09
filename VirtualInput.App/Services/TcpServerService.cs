@@ -68,18 +68,11 @@ public sealed class TcpServerService
     }
 
     /// <summary>객체 버튼 클릭 시 DETECTION 전송. 초기화 전에는 아무 동작도 하지 않음.</summary>
-    public async Task SendDetectionAsync(int objectId, string name, int colorId)
+    public async Task SendDetectionAsync(int objectId, int colorId)
     {
         if (!_initialized) return;
 
-        var msg = new ProtocolMessage
-        {
-            Type = ProtocolMessage.Detection,
-            Seq = Interlocked.Increment(ref _seq),
-            ObjectId = objectId,
-            Name = name,
-            ColorId = colorId,
-        };
+        var msg = ProtocolMessage.CreateDetection(Interlocked.Increment(ref _seq), objectId, colorId);
         await SendAsync(msg);
     }
 
@@ -166,7 +159,7 @@ public sealed class TcpServerService
             if (msg.Type != ProtocolMessage.Hello) return;   // 초기화 전: HELLO 외에는 응답 없음
 
             // 초기화: HELLO_ACK 를 보낸 뒤부터 연결됨으로 봄
-            var ack = new ProtocolMessage { Type = ProtocolMessage.HelloAck, Seq = msg.Seq };
+            var ack = ProtocolMessage.CreateAck(msg);
             await SendAsync(ack);
             if (_client != client) return;   // 보내는 사이 끊김
 
@@ -185,7 +178,7 @@ public sealed class TcpServerService
         {
             case ProtocolMessage.Hello:
                 // 응답은 받은 메시지와 같은 seq
-                await SendAsync(new ProtocolMessage { Type = ProtocolMessage.HelloAck, Seq = msg.Seq });
+                await SendAsync(ProtocolMessage.CreateAck(msg));
                 break;
 
             case ProtocolMessage.DetectionAck:
