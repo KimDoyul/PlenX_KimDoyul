@@ -1,8 +1,8 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows;
 using CommunicateSimul.App.ViewModels;
 
-namespace CommunicateSimul.App;
+namespace CommunicateSimul.App.Views;
 
 // 코드 비하인드는 창 닫힘 처리만 함. 버튼 처리 로직은 모두 MainViewModel 에 있음.
 public partial class MainWindow : Window
