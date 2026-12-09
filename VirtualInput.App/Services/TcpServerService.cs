@@ -165,18 +165,20 @@ public sealed class TcpServerService
             if (msg.Type != ProtocolMessage.Hello) return;   // 초기화 전: HELLO 외에는 응답 없음
 
             // 초기화: HELLO_ACK 를 보낸 뒤부터 연결됨으로 봄
-            string ackJson = await SendAsync(new ProtocolMessage { Type = ProtocolMessage.HelloAck, Seq = msg.Seq });
+            var ack = new ProtocolMessage { Type = ProtocolMessage.HelloAck, Seq = msg.Seq };
+            await SendAsync(ack);
             if (_client != client) return;   // 보내는 사이 끊김
 
             _initialized = true;
             Log?.Invoke($"클라이언트 연결: {client.Client.RemoteEndPoint}");
-            Log?.Invoke($"수신: {line}");
-            Log?.Invoke($"송신: {ackJson}");
+            Log?.Invoke($"-->수신: {msg.ToDisplayText()}");
+            Log?.Invoke($"<--송신: {ack.ToDisplayText()}");
             ConnectionChanged?.Invoke(true);
             return;
         }
 
-        Log?.Invoke($"수신: {line}");
+        // 로그는 JSON 원문 대신 "수신 응답 seq 3" 형태로
+        Log?.Invoke($"-->수신: {msg.ToDisplayText()}");
 
         switch (msg.Type)
         {
@@ -206,7 +208,7 @@ public sealed class TcpServerService
         try
         {
             await writer.WriteLineAsync(json);   // CAsyncSocket::Send 와 달리 "보낸 바이트 수 < 요청 수" 처리를 직접 할 필요 없음
-            if (_initialized) Log?.Invoke($"송신: {json}");
+            if (_initialized) Log?.Invoke($"<--송신: {msg.ToDisplayText()}");   // 예) "사람 (빨강) seq 3"
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {

@@ -75,7 +75,7 @@ public sealed class TcpClientService
 
         // 1) 인사 전송
         var hello = new ProtocolMessage { Type = ProtocolMessage.Hello, Seq = Interlocked.Increment(ref _seq) };
-        string helloJson = await SendAsync(hello);
+        await SendAsync(hello);
 
         // 2) 인사 응답 대기 (HELLO_ACK + 같은 seq). 그 외 메시지는 무시.
         try
@@ -93,8 +93,8 @@ public sealed class TcpClientService
                 {
                     _initialized = true;
                     Log?.Invoke($"서버 연결: {host}:{port}");
-                    Log?.Invoke($"송신: {helloJson}");
-                    Log?.Invoke($"수신: {line}");
+                    Log?.Invoke($"<--송신: {hello.ToDisplayText()}");
+                    Log?.Invoke($"-->수신: {msg.ToDisplayText()}");
                     ConnectionChanged?.Invoke(true);
                     break;
                 }
@@ -145,14 +145,20 @@ public sealed class TcpClientService
                     break;
                 }
 
-                if (!TryParse(line, out _))
+                if (!TryParse(line, out var msg))
                 {
                     Log?.Invoke($"잘못된 메시지 무시: {line}");
                     continue;
                 }
 
-                // 객체 정보 처리(DETECTION_ACK, 통계)는 다음 단계에서 추가
-                Log?.Invoke($"수신: {line}");
+                // 로그는 JSON 원문 대신 "사람 (빨강) seq 3" 형태로
+                Log?.Invoke($"--> 수신: {msg.ToDisplayText()}");
+
+                if (msg.Type == ProtocolMessage.Detection)
+                {
+                    // 객체 정보를 받으면 같은 seq 로 잘 받았다고 응답 (도달 확인용)
+                    await SendAsync(new ProtocolMessage { Type = ProtocolMessage.DetectionAck, Seq = msg.Seq });
+                }
             }
         }
         catch (OperationCanceledException) { }          // 사용자가 해제
@@ -179,7 +185,7 @@ public sealed class TcpClientService
         try
         {
             await writer.WriteLineAsync(json);
-            if (_initialized) Log?.Invoke($"송신: {json}");
+            if (_initialized) Log?.Invoke($"<--송신: {msg.ToDisplayText()}");
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
